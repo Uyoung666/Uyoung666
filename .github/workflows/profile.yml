@@ -1,0 +1,37 @@
+name: Refresh personal profile
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '27 19 * * *'
+permissions:
+  contents: write
+concurrency: profile-refresh
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - name: Refresh public statistics
+        run: node scripts/update.mjs
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+      - uses: Platane/snk/svg-only@d8f6715049803e982ee5ff501b6b9b7d5deeb09b # v3
+        with:
+          github_user_name: Uyoung666
+          outputs: |
+            assets/snake-day.svg?color_snake=#7954ac&color_dots=#f1eff9,#ffd9e1,#ffadbf,#ee799f,#cd4774
+            assets/snake-night.svg?color_snake=#ffabdd&color_dots=#25283e,#393672,#5753ac,#9385f9,#8eceff
+      - name: Save only complete updates
+        run: |
+          for file in assets/{snake,activity,activity-small,project,project-small}-{day,night}.svg; do
+            grep -q '</svg>' "$file"
+            git add -- "$file"
+          done
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'chore: refresh profile graphics'
+          git push
+
+
